@@ -1,387 +1,179 @@
-import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import DestinationAutocomplete, { DestinationSuggestion } from "@/components/DestinationAutocomplete";
-import TransportComparison from "@/components/TransportComparison";
-import TripOverview, { Destination } from "@/components/TripOverview";
-import WeatherReport from "@/components/WeatherReport";
-import EstimatedCostCard from "@/components/EstimatedCostCard";
-import { Calendar, Briefcase } from "lucide-react";
-import { toast } from "sonner";
+import { useQueries } from "@tanstack/react-query";
 import { motion } from "framer-motion";
+import { ArrowRight, Bus, Car, Leaf, Loader2, LocateFixed, Plane, Route, Timer, TrainFront, Wallet } from "lucide-react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { toast } from "sonner";
+import Reveal from "@/components/motion/Reveal";
+import PageHeader from "@/components/PageHeader";
+import PlaceSearch from "@/components/PlaceSearch";
+import StopList from "@/components/StopList";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import WeatherIcon from "@/components/WeatherIcon";
+import { useTripWeather } from "@/hooks/useTripWeather";
+import { shiftDay, today } from "@/lib/dates";
+import { currentPosition, placeAt, planLeg, searchPlaces, type Place } from "@/lib/geo";
+import { newId } from "@/lib/ids";
+import { readJson, writeJson } from "@/lib/storage";
+import { best, compareModes, formatHours, formatRupees, type Mode } from "@/lib/transport";
+import type { Stop } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
-// Simple Weather Display Component - Shows only temperature
-const SimpleWeatherDisplay = ({ lat, lon, destinationName }: { lat: number; lon: number; destinationName?: string }) => {
-  const [weather, setWeather] = useState<any>(null);
-  const [loading, setLoading] = useState(false);
+const TripMap = lazy(() => import("@/components/TripMap"));
 
-  useEffect(() => {
-    const fetchWeather = async () => {
-      if (!lat || !lon) return;
+const MODE_INFO: Record<Mode, { label: string; icon: typeof Plane }> = {
+  flight: { label: "Fly", icon: Plane },
+  train: { label: "Train", icon: TrainFront },
+  bus: { label: "Bus", icon: Bus },
+  drive: { label: "Drive", icon: Car },
+};
+const DRAFT = "packpal:route";
+const MAX_STOPS = 10;
 
-      setLoading(true);
-      try {
-        const res = await fetch(
-          `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${
-            import.meta.env.VITE_OPENWEATHER_API_KEY
-          }&units=metric`
-        );
-        const data = await res.json();
-        if (data.cod === 200) {
-          setWeather(data);
-        }
-      } catch (err) {
-        console.error("Weather fetch failed:", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchWeather();
-  }, [lat, lon]);
-
-  if (loading || !weather) {
-    return null;
-  }
-
-  return (
-    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
-      <Card className="shadow-lg">
-        <CardHeader>
-          <CardTitle>Weather</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center gap-4">
-            <img
-              src={`https://openweathermap.org/img/wn/${weather.weather[0].icon}@2x.png`}
-              alt={weather.weather[0].description}
-              className="w-12 h-12"
-            />
-            <div>
-              <p className="text-3xl font-bold">{Math.round(weather.main.temp)}°C</p>
-              <p className="text-sm text-muted-foreground capitalize">{weather.weather[0].description}</p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-    </motion.div>
-  );
+const isStop = (s: unknown): s is Stop => !!s && typeof s === "object" && typeof (s as Stop).name === "string" && typeof (s as Stop).lat === "number" && typeof (s as Stop).lon === "number";
+const loadDraft = (): Stop[] => {
+  const saved = readJson(DRAFT);
+  return Array.isArray(saved) ? saved.filter(isStop) : [];
 };
 
 const TripPlanner = () => {
   const navigate = useNavigate();
-  const [destinations, setDestinations] = useState<Destination[]>([]);
-  const [currentDestination, setCurrentDestination] = useState("");
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
-  const [tripType, setTripType] = useState("");
-  const [selectedFrom, setSelectedFrom] = useState<{ lat: number; lon: number } | null>(null);
-  const [selectedTo, setSelectedTo] = useState<{ lat: number; lon: number } | null>(null);
-  const [fromName, setFromName] = useState<string>("");
-  const [toName, setToName] = useState<string>("");
-  const [distanceKm, setDistanceKm] = useState<number>(0);
+  const [params, setParams] = useSearchParams();
+  const [stops, setStops] = useState<Stop[]>(loadDraft);
+  const [locating, setLocating] = useState(false);
 
-  const handleDestinationSelect = (suggestion: DestinationSuggestion) => {
-    const newDestination: Destination = {
-      id: Date.now().toString(),
-      name: suggestion.displayName,
-      lat: suggestion.lat,
-      lon: suggestion.lon,
-      country: suggestion.country,
-      order: destinations.length + 1,
-    };
+  useEffect(() => { writeJson(DRAFT, stops); }, [stops]);
 
-    setDestinations([...destinations, newDestination]);
-    setCurrentDestination("");
-
-    if (destinations.length === 0) {
-      setSelectedFrom({ lat: suggestion.lat, lon: suggestion.lon });
-      setFromName(suggestion.displayName);
-      setSelectedTo(null);
-      setToName("");
-    } else {
-      setSelectedTo({ lat: suggestion.lat, lon: suggestion.lon });
-      setToName(suggestion.displayName);
-    }
-
-    toast.success(`${suggestion.displayName} added to your trip`);
-  };
-
-  const handleRemoveDestination = (id: string) => {
-    const updated = destinations.filter((d) => d.id !== id);
-    const reordered = updated.map((d, index) => ({
-      ...d,
-      order: index + 1,
-    }));
-    setDestinations(reordered);
-
-    if (reordered.length === 0) {
-      setSelectedFrom(null);
-      setSelectedTo(null);
-      setFromName("");
-      setToName("");
-    } else if (reordered.length === 1) {
-      setSelectedFrom({ lat: reordered[0].lat, lon: reordered[0].lon });
-      setFromName(reordered[0].name);
-      setSelectedTo(null);
-      setToName("");
-    } else {
-      setSelectedFrom({ lat: reordered[0].lat, lon: reordered[0].lon });
-      setFromName(reordered[0].name);
-      setSelectedTo({ lat: reordered[reordered.length - 1].lat, lon: reordered[reordered.length - 1].lon });
-      setToName(reordered[reordered.length - 1].name);
-    }
-  };
-
-  const handleFetchMyLocation = () => {
-    if (!navigator.geolocation) {
-      toast.error("Geolocation is not supported by your browser");
+  const toStop = (place: Place): Stop => ({ id: newId(), name: place.name, country: place.country, lat: place.lat, lon: place.lon });
+  const add = (place: Place, first = false) => {
+    if (stops.length >= MAX_STOPS) {
+      toast.error(`A route can have up to ${MAX_STOPS} stops`);
       return;
     }
-
-    toast.info("Fetching your current location...");
-
-    navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        const { latitude, longitude } = position.coords;
-
-        // Reverse geocode to get readable location name
-        const response = await fetch(
-          `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}`
-        );
-        const data = await response.json();
-
-        const name =
-          data?.display_name ||
-          `Lat: ${latitude.toFixed(2)}, Lon: ${longitude.toFixed(2)}`;
-
-        const newDestination: Destination = {
-          id: Date.now().toString(),
-          name,
-          lat: latitude,
-          lon: longitude,
-          country: data?.address?.country || "Unknown",
-          order: destinations.length + 1,
-        };
-
-        setDestinations([...destinations, newDestination]);
-
-        // Update selectedFrom/selectedTo similar to handleDestinationSelect
-        if (destinations.length === 0) {
-          setSelectedFrom({ lat: latitude, lon: longitude });
-          setFromName(name);
-          setSelectedTo(null);
-          setToName("");
-        } else {
-          setSelectedTo({ lat: latitude, lon: longitude });
-          setToName(name);
-        }
-
-        toast.success(`📍 ${name} added as your current location`);
-      },
-      (error) => {
-        toast.error("Failed to fetch location. Please allow location access.");
-        console.error(error);
-      }
-    );
+    setStops((s) => (first ? [toStop(place), ...s] : [...s, toStop(place)]));
   };
 
-  // Calculate distance when destinations change
+  // Old links to /destination?dest=Paris land here.
+  const wanted = params.get("dest");
   useEffect(() => {
-    const calculateDistance = async () => {
-      if (!selectedFrom || !selectedTo) {
-        setDistanceKm(0);
-        return;
-      }
+    if (!wanted) return;
+    setParams({}, { replace: true });
+    searchPlaces(wanted.split(",")[0]).then(([place]) => { if (place) setStops([toStop(place)]); }).catch(() => undefined);
+  }, [wanted, setParams]);
 
-      try {
-        const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${selectedFrom.lon},${selectedFrom.lat};${selectedTo.lon},${selectedTo.lat}?overview=full&geometries=geojson`;
-        const routeResponse = await fetch(osrmUrl);
-        const routeData = await routeResponse.json();
-        const distance = (routeData?.routes?.[0]?.distance || 0) / 1000;
-        setDistanceKm(distance);
-      } catch (error) {
-        console.error("Error calculating distance:", error);
-        setDistanceKm(0);
-      }
-    };
+  const locate = async () => {
+    setLocating(true);
+    try {
+      add(await placeAt(await currentPosition()), true);
+    } catch (error) {
+      toast.error((error as Error).message);
+    } finally {
+      setLocating(false);
+    }
+  };
 
-    calculateDistance();
-  }, [selectedFrom, selectedTo]);
+  const located = stops as (Stop & { lat: number; lon: number })[];
+  const pairs = located.slice(1).map((to, i) => [located[i], to] as const);
+  const queries = useQueries({
+    queries: pairs.map(([from, to]) => ({
+      queryKey: ["leg", from.lat, from.lon, to.lat, to.lon],
+      queryFn: ({ signal }: { signal: AbortSignal }) => planLeg(from, to, signal),
+      staleTime: Infinity,
+    })),
+  });
+  const loading = queries.some((q) => q.isPending);
+  const failed = queries.some((q) => q.data?.failed);
+  const legs = queries.flatMap((q) => q.data ?? []);
+  const legKey = legs.map((l) => l.path.length + l.airKm).join();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- useQueries returns new arrays on every render
+  const mapLegs = useMemo(() => legs.map((l) => ({ path: l.path, flight: !l.road })), [legKey]);
+  const options = loading ? [] : compareModes(legs);
+  const fastest = best(options, (o) => o.hours);
+  const cheapest = best(options, (o) => o.cost[0]);
+  const greenest = best(options, (o) => o.co2);
+  const weather = useTripWeather(stops, today(), shiftDay(today(), 4));
 
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-br from-slate-50 via-blue-50 to-slate-100 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900">
-      <Header />
-
-      {/* ✅ Increased top padding to show title below navbar */}
-      <main className="flex-1 container mx-auto px-4 pt-24 sm:pt-28 md:pt-32 pb-12">
-        <div className="max-w-7xl mx-auto">
-          <motion.div
-            initial={{ opacity: 0, y: -20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="text-center mb-8"
-          >
-            <h1 className="text-3xl sm:text-4xl font-bold mb-4 bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
-              Plan Your Multi-Destination Trip
-            </h1>
-            <p className="text-muted-foreground text-lg">
-              Add multiple destinations, compare transport options, and see live weather updates
-            </p>
-          </motion.div>
-
-          <div className="grid lg:grid-cols-3 gap-6">
-            {/* Left Column */}
-            <div className="lg:col-span-1 space-y-6">
-              {/* Trip Details */}
-              <Card className="shadow-lg">
-                <CardHeader>
-                  <CardTitle>Trip Details</CardTitle>
-                  <CardDescription>Configure your journey</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="startDate" className="flex items-center gap-2">
-                      <Calendar className="w-4 h-4 text-primary" />
-                      Start Date
-                    </Label>
-                    <Input
-                      id="startDate"
-                      type="date"
-                      value={startDate}
-                      onChange={(e) => setStartDate(e.target.value)}
-                      min={new Date().toISOString().split("T")[0]}
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="endDate" className="flex items-center gap-2">
-                      <Calendar className="w-4 h-4 text-primary" />
-                      End Date
-                    </Label>
-                    <Input
-                      id="endDate"
-                      type="date"
-                      value={endDate}
-                      onChange={(e) => setEndDate(e.target.value)}
-                      min={startDate || new Date().toISOString().split("T")[0]}
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="tripType" className="flex items-center gap-2">
-                      <Briefcase className="w-4 h-4 text-primary" />
-                      Trip Type
-                    </Label>
-                    <Select value={tripType} onValueChange={setTripType}>
-                      <SelectTrigger id="tripType">
-                        <SelectValue placeholder="Select trip type" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="leisure">🏖️ Leisure</SelectItem>
-                        <SelectItem value="business">💼 Business</SelectItem>
-                        <SelectItem value="adventure">⛰️ Adventure</SelectItem>
-                        <SelectItem value="family">👨‍👩‍👧‍👦 Family</SelectItem>
-                        <SelectItem value="romantic">💑 Romantic</SelectItem>
-                        <SelectItem value="solo">🧳 Solo Travel</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </CardContent>
-              </Card>
-
-              {/* Add Destination */}
-              <Card className="shadow-lg">
-                <CardHeader>
-                  <CardTitle>Add Destination</CardTitle>
-                  <CardDescription>Search and add destinations to your trip</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <DestinationAutocomplete
-                    value={currentDestination}
-                    onChange={setCurrentDestination}
-                    onSelect={handleDestinationSelect}
-                    placeholder="Search destinations..."
-                  />
-                  <Button
-                    variant="outline"
-                    className="mt-3 w-full flex items-center justify-center gap-2"
-                    onClick={handleFetchMyLocation}
-                  >
-                    📍 Fetch My Location
-                  </Button>
-                  <p className="text-xs text-muted-foreground mt-2">
-                    {destinations.length} destination{destinations.length !== 1 ? "s" : ""} added
-                  </p>
-                </CardContent>
-              </Card>
-
-              {/* 🌤️ Weather Section - Below Add Destination */}
-              {selectedTo && (
-                <WeatherReport
-                  lat={selectedTo.lat}
-                  lon={selectedTo.lon}
-                  destinationName={toName}
-                />
-              )}
-
-              {/* Estimated Trip Cost */}
-              {distanceKm > 0 && (
-                <EstimatedCostCard distanceKm={distanceKm} />
-              )}
-
-              {/* Transport & Travel Options */}
-              {selectedFrom && selectedTo && (
-                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-                  <TransportComparison from={selectedFrom} to={selectedTo} />
-                </motion.div>
-              )}
-
-              {/* Simple Weather Display - Replaces Travel Options */}
-              {selectedTo && (
-                <SimpleWeatherDisplay
-                  lat={selectedTo.lat}
-                  lon={selectedTo.lon}
-                  destinationName={toName}
-                />
-              )}
-            </div>
-
-            {/* Right Column (Map + Trip Overview) */}
-            <div className="lg:col-span-2 flex flex-col space-y-6 min-h-[calc(100vh-12rem)]">
-              {destinations.length === 0 ? (
-                <Card className="shadow-lg">
-                  <CardContent className="flex flex-col items-center justify-center py-16">
-                    <div className="text-6xl mb-4">✈️</div>
-                    <h3 className="text-xl font-semibold mb-2">Start Planning Your Trip</h3>
-                    <p className="text-muted-foreground text-center max-w-md">
-                      Add your first destination using the search box on the left.
-                      You can add multiple destinations to plan a complete journey.
-                    </p>
-                  </CardContent>
-                </Card>
-              ) : (
-                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex-1 flex flex-col">
-                  <TripOverview
-                    destinations={destinations}
-                    onRemoveDestination={handleRemoveDestination}
-                    startDate={startDate}
-                    endDate={endDate}
-                    tripType={tripType}
-                  />
-                </motion.div>
-              )}
-            </div>
+    <div className="container px-4 py-12">
+      <PageHeader title="Route planner">Add your stops, compare ways to travel and see the weather at each one.</PageHeader>
+      <div className="grid gap-6 lg:grid-cols-[380px_1fr]">
+        <div className="space-y-5">
+          <div className="space-y-3 rounded-2xl border border-border bg-card p-5">
+            <Label htmlFor="stop-search" className="text-base font-semibold">Stops</Label>
+            <PlaceSearch id="stop-search" onSelect={(p) => add(p)} placeholder={stops.length ? "Add the next stop" : "Where do you start?"} />
+            <Button variant="outline" className="w-full" onClick={() => void locate()} disabled={locating}>{locating ? <Loader2 className="animate-spin" /> : <LocateFixed />} Start from my location</Button>
+            <StopList stops={stops} onChange={setStops} />
+            {stops.length > 1 && <Button variant="ghost" size="sm" onClick={() => setStops([])}>Clear route</Button>}
           </div>
+          {stops.length > 0 && (
+            <Button variant="hero" size="lg" className="w-full" onClick={() => navigate("/new-trip", { state: { stops } })}>Make a packing list <ArrowRight /></Button>
+          )}
         </div>
-      </main>
 
-      <Footer />
+        <div className="min-w-0 space-y-6">
+          <div className="overflow-hidden rounded-2xl border border-border shadow-sm">
+            <Suspense fallback={<div className="h-[420px] animate-pulse bg-muted" />}><TripMap stops={stops} legs={mapLegs} className="h-[420px]" /></Suspense>
+          </div>
+
+          {stops.length < 2 ? (
+            <p className="flex items-center gap-3 rounded-2xl bg-muted p-6 text-muted-foreground"><Route className="h-6 w-6 shrink-0 text-brand" /> Add at least two stops to compare flying, trains, buses and driving.</p>
+          ) : loading ? (
+            <p className="flex items-center gap-3 rounded-2xl bg-muted p-6" role="status"><Loader2 className="h-5 w-5 animate-spin text-brand" /> Working out the route…</p>
+          ) : (
+            <section>
+              <h2 className="text-2xl font-bold">Ways to get there</h2>
+              <p className="mt-1 text-muted-foreground">
+                {Math.round(legs.reduce((sum, l) => sum + l.airKm, 0)).toLocaleString("en-IN")} km as the crow flies.
+                {failed ? " The road service is not reachable, so only flights are shown." : legs.some((l) => !l.road) ? " Part of this route has no road, so you need to fly." : ""}
+              </p>
+              <ul className="mt-4 grid gap-4 sm:grid-cols-2">
+                {options.map((o, i) => {
+                  const { label, icon: Icon } = MODE_INFO[o.mode];
+                  const wins = [o.mode === fastest && "Fastest", o.mode === cheapest && "Cheapest", o.mode === greenest && "Lowest CO₂"].filter(Boolean);
+                  return (
+                    <motion.li key={o.mode} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }} className={cn("rounded-2xl border bg-card p-5", wins.length ? "border-meter/60" : "border-border")}>
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="flex items-center gap-2 text-lg font-bold"><Icon className="h-5 w-5 text-brand" /> {label}</h3>
+                        {wins.length > 0 && <span className="rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground">{wins.join(", ")}</span>}
+                      </div>
+                      <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-sm">
+                        <dt className="flex items-center gap-2 text-muted-foreground"><Timer className="h-4 w-4" /> Time</dt><dd className="text-right font-medium">{formatHours(o.hours)}</dd>
+                        <dt className="flex items-center gap-2 text-muted-foreground"><Wallet className="h-4 w-4" /> Cost each</dt><dd className="text-right font-medium">{formatRupees(o.cost[0])} – {formatRupees(o.cost[1])}</dd>
+                        <dt className="flex items-center gap-2 text-muted-foreground"><Leaf className="h-4 w-4" /> CO₂ each</dt><dd className="text-right font-medium">{Math.round(o.co2).toLocaleString("en-IN")} kg</dd>
+                      </dl>
+                    </motion.li>
+                  );
+                })}
+              </ul>
+              <p className="mt-3 text-sm text-muted-foreground">Rough estimates from distance, not live prices.</p>
+            </section>
+          )}
+
+          {weather.data && (
+            <section>
+              <h2 className="mb-4 text-2xl font-bold">Weather over the next days</h2>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {weather.data.stops.map((stop, i) => (
+                  <Reveal key={`${stop.name}-${i}`} className="rounded-2xl border border-border bg-card p-5">
+                    <h3 className="font-bold">{stop.name}</h3>
+                    <ul className="mt-3 grid grid-cols-5 text-center text-sm">
+                      {stop.days.slice(0, 5).map((d) => (
+                        <li key={d.date} className="space-y-1.5">
+                          <p className="text-xs text-muted-foreground">{new Date(`${d.date}T12:00`).toLocaleDateString(undefined, { weekday: "short" })}</p>
+                          <WeatherIcon code={d.code} className="mx-auto h-6 w-6" />
+                          <p><span className="font-semibold">{Math.round(d.max)}°</span> <span className="text-muted-foreground">{Math.round(d.min)}°</span></p>
+                        </li>
+                      ))}
+                    </ul>
+                  </Reveal>
+                ))}
+              </div>
+            </section>
+          )}
+          {weather.isError && <p className="rounded-2xl bg-muted p-5 text-muted-foreground">The weather service is not reachable right now.</p>}
+        </div>
+      </div>
     </div>
   );
 };

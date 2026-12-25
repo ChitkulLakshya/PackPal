@@ -1,199 +1,105 @@
-import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { MapPin, Calendar, Plus, Trash2 } from "lucide-react";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
+import { Copy, Luggage, MoreHorizontal, Plus, Trash2 } from "lucide-react";
+import { forwardRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import api from "@/utils/api";
+import SyncBadge from "@/components/layout/SyncBadge";
+import PageHeader from "@/components/PageHeader";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Progress } from "@/components/ui/progress";
+import { tripTypeInfo } from "@/lib/constants";
+import { copyTrip } from "@/lib/createTrip";
+import { countdownLabel, daysBetween, formatRange, shiftDay, today, tripPhase } from "@/lib/dates";
+import { tripTitle } from "@/lib/exporters";
+import { addTrip, deleteTrip, useTrips } from "@/lib/tripStore";
+import type { Trip } from "@/lib/types";
 
-const MyTrips = () => {
+const TripCard = forwardRef<HTMLLIElement, { trip: Trip; index: number }>(({ trip, index }, ref) => {
   const navigate = useNavigate();
-  const [trips, setTrips] = useState<any[]>([]);
+  const packed = trip.items.filter((i) => i.packed).length;
+  const phase = tripPhase(trip);
+  const title = tripTitle(trip);
 
-  useEffect(() => {
-    const user = JSON.parse(localStorage.getItem("user") || "null");
-    if (!user) {
-      const savedTrips = JSON.parse(localStorage.getItem("savedTrips") || "[]");
-      setTrips(savedTrips);
-      return;
-    }
-    (async () => {
-      try {
-        const { data } = await api.get(`/api/trips/user/${user._id}`);
-        setTrips(data);
-      } catch (err: any) {
-        const message = err?.response?.data?.message || "Failed to fetch trips";
-        toast.error(message);
-      }
-    })();
-  }, []);
-
-  const handleDeleteTrip = async (index: number) => {
-    const user = JSON.parse(localStorage.getItem("user") || "null");
-    const trip = trips[index];
-    if (user && trip?._id) {
-      try {
-        await api.delete(`/api/trips/${trip._id}`);
-        setTrips((prev) => prev.filter((_, i) => i !== index));
-        toast.success("Trip deleted");
-        return;
-      } catch (err: any) {
-        const message = err?.response?.data?.message || "Failed to delete trip";
-        toast.error(message);
-        return;
-      }
-    }
-    const updatedTrips = trips.filter((_, i) => i !== index);
-    localStorage.setItem("savedTrips", JSON.stringify(updatedTrips));
-    setTrips(updatedTrips);
-    toast.success("Trip deleted");
+  const remove = () => {
+    deleteTrip(trip.id);
+    toast("Trip deleted", { description: title, action: { label: "Undo", onClick: () => addTrip({ ...trip, updatedAt: new Date().toISOString() }) } });
   };
-
-  const getTripTypeEmoji = (type: string) => {
-    const emojis: Record<string, string> = {
-      leisure: "🏖️",
-      business: "💼",
-      adventure: "⛰️",
-      family: "👨‍👩‍👧‍👦",
-      romantic: "💑",
-      solo: "🧳",
-    };
-    return emojis[type] || "🧳";
+  const reuse = () => {
+    const start = shiftDay(today(), 14);
+    const copy = copyTrip(trip, start, shiftDay(start, daysBetween(trip.startDate, trip.endDate)));
+    addTrip(copy);
+    toast.success("Copied. Set the new dates under Edit trip.");
+    navigate(`/trips/${copy.id}`);
   };
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <Header />
-      
-      <main className="flex-1 container mx-auto px-4 py-24">
-        <div className="max-w-6xl mx-auto">
-          <div className="flex items-center justify-between mb-8 animate-fade-in">
-            <div>
-              <h1 className="text-4xl font-bold mb-2">My Trips</h1>
-              <p className="text-muted-foreground">
-                View and manage your saved packing lists
-              </p>
-            </div>
-            <Button variant="hero" onClick={() => navigate("/new-trip")}>
-              <Plus className="w-4 h-4 mr-2" />
-              New Trip
-            </Button>
-          </div>
-
-          {trips.length === 0 ? (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="text-center py-16"
-            >
-              <div className="w-24 h-24 mx-auto mb-6 rounded-full bg-primary/10 flex items-center justify-center">
-                <MapPin className="w-12 h-12 text-primary" />
-              </div>
-              <h2 className="text-2xl font-semibold mb-2">No trips yet</h2>
-              <p className="text-muted-foreground mb-6">
-                Start planning your next adventure!
-              </p>
-              <Button variant="hero" onClick={() => navigate("/new-trip")}>
-                <Plus className="w-4 h-4 mr-2" />
-                Plan Your First Trip
-              </Button>
-            </motion.div>
-          ) : (
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6 animate-slide-up">
-              {trips.map((trip, index) => {
-                const totalItems = trip.categories?.reduce(
-                  (sum: number, cat: any) => sum + cat.items.length,
-                  0
-                ) || 0;
-                const packedItems = trip.categories?.reduce(
-                  (sum: number, cat: any) =>
-                    sum + cat.items.filter((item: any) => item.packed).length,
-                  0
-                ) || 0;
-                const progress = totalItems > 0 ? (packedItems / totalItems) * 100 : 0;
-
-                return (
-                  <motion.div
-                    key={index}
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    transition={{ delay: index * 0.1 }}
-                  >
-                    <Card className="hover:shadow-lg transition-shadow cursor-pointer group">
-                      <CardHeader>
-                        <div className="flex items-start justify-between">
-                          <div className="flex-1">
-                            <CardTitle className="flex items-center gap-2 mb-2">
-                              <span className="text-2xl">
-                                {getTripTypeEmoji(trip.tripType)}
-                              </span>
-                              {trip.destination}
-                            </CardTitle>
-                            <CardDescription className="flex items-center gap-2">
-                              <Calendar className="w-4 h-4" />
-                              {new Date(trip.startDate).toLocaleDateString()} - {new Date(trip.endDate).toLocaleDateString()}
-                            </CardDescription>
-                          </div>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="opacity-0 group-hover:opacity-100 transition-opacity"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleDeleteTrip(index);
-                            }}
-                          >
-                            <Trash2 className="w-4 h-4 text-destructive" />
-                          </Button>
-                        </div>
-                      </CardHeader>
-                      <CardContent>
-                        <div className="space-y-3">
-                          <Badge variant="secondary" className="capitalize">
-                            {trip.tripType}
-                          </Badge>
-                          
-                          <div>
-                            <div className="flex justify-between text-sm mb-2">
-                              <span className="text-muted-foreground">Packing Progress</span>
-                              <span className="font-semibold text-primary">
-                                {Math.round(progress)}%
-                              </span>
-                            </div>
-                            <div className="h-2 bg-muted rounded-full overflow-hidden">
-                              <div
-                                className="h-full bg-gradient-to-r from-primary to-secondary transition-all"
-                                style={{ width: `${progress}%` }}
-                              />
-                            </div>
-                          </div>
-
-                          <Button
-                            variant="outline"
-                            className="w-full mt-4"
-                            onClick={() => {
-                              localStorage.setItem("currentTrip", JSON.stringify(trip));
-                              navigate("/checklist");
-                            }}
-                          >
-                            View Packing List
-                          </Button>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  </motion.div>
-                );
-              })}
-            </div>
-          )}
+    <motion.li ref={ref} layout initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.94 }} transition={{ duration: 0.35, delay: Math.min(index, 6) * 0.05 }} className="group relative flex flex-col rounded-2xl border border-border bg-card p-6 transition-shadow hover:shadow-xl">
+      <div className="flex items-start justify-between gap-2">
+        <span className="text-4xl" aria-hidden>{tripTypeInfo(trip.tripType).emoji}</span>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="relative z-10 -mr-2 -mt-2" aria-label={`Options for ${title}`}><MoreHorizontal /></Button></DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={reuse}><Copy className="mr-2 h-4 w-4" /> Use again</DropdownMenuItem>
+            <DropdownMenuItem onSelect={remove} className="text-destructive"><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+      <h3 className="mt-4 text-xl font-bold"><Link to={`/trips/${trip.id}`} className="line-clamp-2 after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring">{title}</Link></h3>
+      <p className="mt-1 text-sm text-muted-foreground">{formatRange(trip.startDate, trip.endDate)}</p>
+      <div className="mt-auto pt-6">
+        <div className="mb-2 flex justify-between text-sm">
+          <span className="font-medium">{phase === "past" && !trip.reviewedAt && packed > 0 ? "How did it go?" : countdownLabel(trip)}</span>
+          <span className="text-muted-foreground">{packed} of {trip.items.length}</span>
         </div>
-      </main>
+        <Progress value={trip.items.length ? (packed / trip.items.length) * 100 : 0} className="h-2" aria-label={`${title}: packing progress`} />
+      </div>
+    </motion.li>
+  );
+});
+TripCard.displayName = "TripCard";
 
-      <Footer />
+const MyTrips = () => {
+  const trips = useTrips();
+  const [showPast, setShowPast] = useState(false);
+  const current = trips.filter((t) => tripPhase(t) !== "past").sort((a, b) => a.startDate.localeCompare(b.startDate));
+  const past = trips.filter((t) => tripPhase(t) === "past").sort((a, b) => b.startDate.localeCompare(a.startDate));
+  const pastOpen = showPast || current.length === 0;
+
+  return (
+    <div className="container px-4 py-12">
+      <PageHeader title="My trips" action={trips.length > 0 && <Button asChild variant="hero"><Link to="/new-trip"><Plus /> New trip</Link></Button>} />
+      {trips.length === 0 ? (
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="rounded-3xl border-2 border-dashed border-border px-6 py-20 text-center">
+          <Luggage className="mx-auto h-20 w-20 text-brand" strokeWidth={1.25} />
+          <h2 className="mt-6 text-2xl font-bold">Your suitcase is still empty</h2>
+          <p className="mx-auto mt-2 max-w-md text-muted-foreground">Create a trip from scratch, or start from a template and adjust it.</p>
+          <div className="mt-7 flex flex-wrap justify-center gap-3">
+            <Button asChild variant="hero"><Link to="/new-trip"><Plus /> New trip</Link></Button>
+            <Button asChild variant="outline"><Link to="/templates">Browse templates</Link></Button>
+          </div>
+        </motion.div>
+      ) : (
+        <>
+          <div className="mb-5"><SyncBadge /></div>
+          <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <AnimatePresence mode="popLayout">{current.map((trip, i) => <TripCard key={trip.id} trip={trip} index={i} />)}</AnimatePresence>
+          </ul>
+          {past.length > 0 && (
+            <section className={current.length ? "mt-14" : ""}>
+              <div className="mb-5 flex items-center gap-4">
+                <h2 className="text-2xl font-bold">Past trips</h2>
+                {current.length > 0 && <Button variant="outline" size="sm" aria-expanded={pastOpen} onClick={() => setShowPast(!showPast)}>{pastOpen ? "Hide" : `Show ${past.length}`}</Button>}
+              </div>
+              {pastOpen && (
+                <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                  <AnimatePresence mode="popLayout">{past.map((trip, i) => <TripCard key={trip.id} trip={trip} index={i} />)}</AnimatePresence>
+                </ul>
+              )}
+            </section>
+          )}
+        </>
+      )}
     </div>
   );
 };
