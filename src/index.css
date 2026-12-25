@@ -1,3 +1,6 @@
+@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource-variable/figtree";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -9,13 +12,13 @@ All colors MUST be HSL.
 @layer base {
   :root {
     --background: 210 20% 98%;
-    --foreground: 215 25% 27%;
+    --foreground: 215 32% 17%;
 
     --card: 0 0% 100%;
-    --card-foreground: 215 25% 27%;
+    --card-foreground: 215 32% 17%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 215 25% 27%;
+    --popover-foreground: 215 32% 17%;
 
     --primary: 120 100% 75%;
     --primary-foreground: 210 28% 12%;
@@ -24,34 +27,27 @@ All colors MUST be HSL.
     --secondary-foreground: 0 0% 100%;
 
     --muted: 210 40% 96.1%;
-    --muted-foreground: 215 16% 47%;
+    --muted-foreground: 215 18% 40%;
 
     --accent: 16 90% 64%;
     --accent-foreground: 0 0% 100%;
 
-    --destructive: 0 84% 60%;
+    --destructive: 0 72% 45%;
     --destructive-foreground: 0 0% 100%;
 
     --border: 214 32% 91%;
     --input: 214 32% 91%;
-    --ring: 120 100% 75%;
+    --ring: 152 70% 32%;
 
-    --radius: 0.75rem;
+    /* Neon green is only readable as a fill, so text and thin marks use these instead. */
+    --brand: 152 80% 24%;
+    --meter: 152 60% 36%;
+
     
-    --success: 142 76% 36%;
-    --warning: 38 92% 50%;
-    --info: 199 89% 48%;
+    --warning: 32 95% 34%;
     
-    --gradient-hero: linear-gradient(135deg, hsl(142 76% 36%) 0%, hsl(199 89% 48%) 100%);
-    --gradient-card: linear-gradient(145deg, hsl(0 0% 100%) 0%, hsl(210 40% 98%) 100%);
-    --gradient-accent: linear-gradient(135deg, hsl(16 90% 64%) 0%, hsl(38 92% 50%) 100%);
     
-    --shadow-soft: 0 2px 8px rgba(0, 0, 0, 0.04);
-    --shadow-medium: 0 4px 16px rgba(0, 0, 0, 0.08);
-    --shadow-strong: 0 8px 32px rgba(0, 0, 0, 0.12);
     
-    --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    --transition-bounce: all 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
 
     --radius: 0.75rem;
 
@@ -94,12 +90,15 @@ All colors MUST be HSL.
     --accent: 16 90% 64%;
     --accent-foreground: 0 0% 100%;
 
-    --destructive: 0 63% 31%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 0 80% 68%;
+    --destructive-foreground: 210 28% 12%;
 
     --border: 217 33% 24%;
     --input: 217 33% 24%;
     --ring: 120 100% 75%;
+    --brand: 120 100% 75%;
+    --meter: 130 70% 62%;
+    --warning: 38 92% 60%;
     --sidebar-background: 240 5.9% 10%;
     --sidebar-foreground: 240 4.8% 95.9%;
     --sidebar-primary: 224.3 76.3% 48%;
@@ -117,7 +116,22 @@ All colors MUST be HSL.
   }
 
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-display tracking-tight;
+    text-wrap: balance;
+  }
+
+  html {
+    scroll-padding-top: 6rem;
+  }
+
+  ::selection {
+    background: hsl(var(--primary) / 0.5);
   }
 }
 
@@ -136,8 +150,49 @@ All colors MUST be HSL.
   z-index: 2 !important;
 }
 
-/* Ensure form card stays above map */
-.route-planner-form {
-  position: relative;
-  z-index: 999;
+/* A place name on the map */
+.trip-pin {
+  display: grid;
+  place-items: center;
+  border: 2px solid hsl(var(--card));
+  border-radius: 9999px;
+  background: hsl(152 80% 24%);
+  color: #fff;
+  font: 700 13px/1 "Figtree Variable", sans-serif;
+  box-shadow: 0 3px 10px rgb(0 0 0 / 0.35);
+}
+
+.dark .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.85);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  [data-sonner-toaster],
+  [data-radix-popper-content-wrapper] {
+    display: none !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  body {
+    background: #fff;
+    color: #000;
+  }
+
+  .print-only {
+    display: block !important;
+  }
 }

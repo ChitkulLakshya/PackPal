@@ -1,104 +1,39 @@
-import Navbar from "@/components/Navbar";
-import Footer from "@/components/Footer";
-import { Card, CardContent } from "@/components/ui/card";
-import { Plane, MapPin, Navigation, Globe } from "lucide-react";
-import { motion } from "framer-motion";
+import { ArrowRight } from "lucide-react";
+import { Link } from "react-router-dom";
+import Reveal from "@/components/motion/Reveal";
+import PageHeader from "@/components/PageHeader";
+import { Button } from "@/components/ui/button";
 
-const About = () => {
-  return (
-    <div className="min-h-screen flex flex-col">
-      <Navbar />
-      
-      <main className="flex-1 pt-24 pb-16">
-        <div className="container mx-auto px-4">
-          <div className="max-w-4xl mx-auto">
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="text-center mb-12"
-            >
-              <h1 className="text-5xl font-bold mb-4">About PackPal</h1>
-              <p className="text-xl text-muted-foreground">
-                Your smart travel companion for planning routes and organizing trips
-              </p>
-            </motion.div>
+const STEPS = [
+  { title: "Tell us about the trip", text: "Where, when, who is coming and what you will do there. Several stops are fine." },
+  { title: "We check the weather", text: "Up to 16 days ahead you get the real forecast for each stop. Further out, we look at what the same dates were like last year." },
+  { title: "You get a list with reasons", text: "Quantities follow the length of your trip. Each suggestion says why it is there, so it is easy to disagree with." },
+  { title: "Everything gets a bag", text: "Items are shared out by weight and by what is allowed in the cabin or the hold. Move anything you like." },
+  { title: "Pack, travel, pack again", text: "Tick things off, even offline. Before you go home, return mode checks that nothing stays behind." },
+  { title: "Next time is better", text: "Tell us what you never used and what you missed. The next list takes it into account." },
+];
 
-            <div className="grid md:grid-cols-2 gap-8 mb-12">
-              <Card>
-                <CardContent className="pt-6">
-                  <Navigation className="w-12 h-12 text-primary mb-4" />
-                  <h3 className="text-xl font-semibold mb-3">Route Planning</h3>
-                  <p className="text-muted-foreground">
-                    Visualize routes from your current location to any destination worldwide.
-                    See your journey mapped out with interactive maps.
-                  </p>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardContent className="pt-6">
-                  <MapPin className="w-12 h-12 text-primary mb-4" />
-                  <h3 className="text-xl font-semibold mb-3">Smart Suggestions</h3>
-                  <p className="text-muted-foreground">
-                    Get intelligent destination autocomplete suggestions as you type.
-                    Find cities, landmarks, and places around the globe.
-                  </p>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardContent className="pt-6">
-                  <Plane className="w-12 h-12 text-primary mb-4" />
-                  <h3 className="text-xl font-semibold mb-3">Trip Management</h3>
-                  <p className="text-muted-foreground">
-                    Save your favorite routes and destinations. Access your trips
-                    anytime, anywhere.
-                  </p>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardContent className="pt-6">
-                  <Globe className="w-12 h-12 text-primary mb-4" />
-                  <h3 className="text-xl font-semibold mb-3">Global Coverage</h3>
-                  <p className="text-muted-foreground">
-                    Plan routes anywhere in the world. Powered by OpenStreetMap
-                    for accurate and up-to-date geographic data.
-                  </p>
-                </CardContent>
-              </Card>
-            </div>
-
-            <Card className="mb-12">
-              <CardContent className="pt-6">
-                <h2 className="text-2xl font-bold mb-4">How It Works</h2>
-                <ol className="space-y-4 list-decimal list-inside">
-                  <li className="text-muted-foreground">
-                    Allow location access to detect your current position
-                  </li>
-                  <li className="text-muted-foreground">
-                    Type your destination in the search box
-                  </li>
-                  <li className="text-muted-foreground">
-                    Select from autocomplete suggestions
-                  </li>
-                  <li className="text-muted-foreground">
-                    View your route on an interactive map
-                  </li>
-                  <li className="text-muted-foreground">
-                    Save your trip for later (requires account)
-                  </li>
-                </ol>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
-      </main>
-
-      <Footer />
-    </div>
-  );
-};
+const About = () => (
+  <div className="container max-w-3xl px-4 py-12">
+    <PageHeader title="About PackPal">PackPal started with a simple annoyance: arriving somewhere and noticing what is still at home.</PageHeader>
+    <h2 className="mb-6 text-2xl font-bold">How it works</h2>
+    <ol className="relative space-y-8 border-l-2 border-border pl-8">
+      {STEPS.map((step, i) => (
+        <li key={step.title} className="relative">
+          <span className="absolute -left-[calc(2rem+17px)] grid h-8 w-8 place-items-center rounded-full bg-primary text-sm font-bold text-primary-foreground ring-4 ring-background" aria-hidden>{i + 1}</span>
+          <Reveal from="left">
+            <h3 className="text-xl font-bold">{step.title}</h3>
+            <p className="mt-1 text-muted-foreground">{step.text}</p>
+          </Reveal>
+        </li>
+      ))}
+    </ol>
+    <Reveal className="mt-14 rounded-2xl bg-muted p-8">
+      <h2 className="text-2xl font-bold">Good to know</h2>
+      <p className="mt-2 text-muted-foreground">Weights, travel times, costs and CO₂ figures are estimates. Weigh your bags before you leave, and check prices and entry rules with the airline or embassy.</p>
+      <Button asChild className="mt-6"><Link to="/new-trip">Plan a trip <ArrowRight /></Link></Button>
+    </Reveal>
+  </div>
+);
 
 export default About;
-
