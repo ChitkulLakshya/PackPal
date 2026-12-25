@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { searchCarryOn } from "../carryOn";
-import { countdownLabel, formatRange, tripLength, tripPhase } from "../dates";
+import { countdownLabel, formatRange, shiftDay, today, tripLength, tripPhase } from "../dates";
 import { distanceKm, greatCircle, planLeg, searchPlaces } from "../geo";
 import { compareModes, formatHours } from "../transport";
 import { chooseSource, fetchTripWeather, parseDaily } from "../weather";
@@ -44,6 +44,14 @@ describe("weather", () => {
     expect(result).toMatchObject({ min: -4, max: 9, rainyDays: 1, snowyDays: 1, uvMax: 2, windMax: 30 });
   });
 
+  it("uses last year when the forecast has no numbers yet", async () => {
+    const day = shiftDay(today(), 15);
+    const empty = { daily: { time: [day], weather_code: [null], temperature_2m_max: [null], temperature_2m_min: [null] } };
+    const archive = { daily: { time: ["2025-01-01"], weather_code: [0], temperature_2m_max: [5], temperature_2m_min: [1] } };
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify(url.includes("archive") ? archive : empty))));
+    expect(await fetchTripWeather([{ id: "1", name: "Oslo", lat: 1, lon: 1 }], day, day)).toMatchObject({ source: "climate", max: 5 });
+  });
+
   it("returns nothing without coordinates and throws when the service is down", async () => {
     expect(await fetchTripWeather([{ id: "1", name: "?", lat: null, lon: null }], "2027-01-01", "2027-01-02")).toBeNull();
     vi.stubGlobal("fetch", respond({}, 500));
@@ -69,6 +77,15 @@ describe("geography", () => {
     expect(compareModes([noRoad]).map((m) => m.mode)).toEqual(["flight"]);
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("offline"); }));
     expect(await planLeg(delhi, london)).toMatchObject({ road: null, failed: true });
+  });
+
+  it("does not believe a drive that ends at the wrong side of an ocean", async () => {
+    // What OSRM really answers for Lisbon to New York.
+    const route = { distance: 40810, duration: 2051, geometry: { coordinates: [[-9.14, 38.72], [-9.5, 38.78]] } };
+    vi.stubGlobal("fetch", respond({ code: "Ok", routes: [route], waypoints: [{ distance: 2 }, { distance: 5534277 }] }));
+    expect(await planLeg(london, delhi)).toMatchObject({ road: null, failed: false });
+    vi.stubGlobal("fetch", respond({ code: "Ok", routes: [route], waypoints: [{ distance: 2 }, { distance: 40 }] }));
+    expect((await planLeg(london, delhi)).road?.km).toBeCloseTo(40.8, 1);
   });
 
   it("offers no flight for a short hop", () => {

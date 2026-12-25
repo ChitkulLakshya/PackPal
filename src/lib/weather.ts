@@ -31,10 +31,14 @@ export function chooseSource(startDate: string, endDate: string, now = today()):
     // Forecast the part of the trip that is within reach.
     return { source: "forecast", start: startDate < now ? now : startDate, end: cappedEnd > lastForecastDay ? lastForecastDay : cappedEnd };
   }
-  let [start, end] = [startDate, cappedEnd];
+  return { source: "climate", ...pastDates(startDate, cappedEnd, now) };
+}
+
+/** The same dates in the most recent year that the archive covers completely. */
+function pastDates(start: string, end: string, now: string): { start: string; end: string } {
   // The archive runs a few days behind, so step back until the dates are safely covered.
   while (end > shiftDay(now, -7)) [start, end] = [lastYear(start), lastYear(end)];
-  return { source: "climate", start, end };
+  return { start, end };
 }
 
 export function parseDaily(data: DailyResponse): { days: WeatherDay[]; uv: number[]; wind: number[] } {
@@ -66,10 +70,17 @@ export const isSnow = (code: number) => (code >= 71 && code <= 77) || code === 8
 export const isWet = (day: WeatherDay) => !isSnow(day.code) && day.rain >= 1 && (day.rainChance === null || day.rainChance >= 40);
 
 export async function fetchTripWeather(stops: Stop[], startDate: string, endDate: string, signal?: AbortSignal): Promise<TripWeather | null> {
+  const plan = chooseSource(startDate, endDate);
+  const weather = await fetchPeriod(stops, plan, signal);
+  if (weather || plan.source === "climate") return weather;
+  // The last forecast day is sometimes still empty.
+  return fetchPeriod(stops, { source: "climate", ...pastDates(plan.start, plan.end, today()) }, signal);
+}
+
+async function fetchPeriod(stops: Stop[], { source, start, end }: ReturnType<typeof chooseSource>, signal?: AbortSignal): Promise<TripWeather | null> {
   const located = stops.filter((s): s is Stop & { lat: number; lon: number } => s.lat !== null && s.lon !== null);
   if (located.length === 0) return null;
 
-  const { source, start, end } = chooseSource(startDate, endDate);
   const base = source === "forecast" ? "https://api.open-meteo.com/v1/forecast" : "https://archive-api.open-meteo.com/v1/archive";
   const daily = source === "forecast" ? [...DAILY, "precipitation_probability_max", "uv_index_max"] : DAILY;
 

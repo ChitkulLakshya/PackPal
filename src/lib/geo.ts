@@ -132,6 +132,12 @@ export interface Leg {
   path: LatLng[];
 }
 
+/**
+ * OSRM starts and ends at the nearest road it can use, however far away that is. Lisbon to
+ * New York comes back as a 40 km drive along the Portuguese coast.
+ */
+const MAX_SNAP_METRES = 25_000;
+
 /** One leg between two stops, by road when there is one. */
 export async function planLeg(from: Stop & Point, to: Stop & Point, signal?: AbortSignal): Promise<Leg & { failed: boolean }> {
   const airKm = distanceKm(from, to);
@@ -142,9 +148,10 @@ export async function planLeg(from: Stop & Point, to: Stop & Point, signal?: Abo
       { signal }
     );
     // OSRM answers 400 with a "NoRoute" code when places are not connected by road.
-    const data: { code?: string; routes?: { distance: number; duration: number; geometry: { coordinates: LatLng[] } }[] } = await res.json();
+    const data: { code?: string; routes?: { distance: number; duration: number; geometry: { coordinates: LatLng[] } }[]; waypoints?: { distance: number }[] } = await res.json();
     const route = data.routes?.[0];
     if (!route) return { ...byAir, failed: data.code !== "NoRoute" && data.code !== "NoSegment" };
+    if (data.waypoints?.some((w) => w.distance > MAX_SNAP_METRES)) return { ...byAir, failed: false };
     return {
       ...byAir,
       road: { km: route.distance / 1000, hours: route.duration / 3600 },

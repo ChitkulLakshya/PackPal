@@ -29,7 +29,7 @@ Packing lists that know the weather, your bags and what you forgot last time.
 
 ## Run it
 
-You need Node.js 20 or newer. The app works on its own; the server is only needed for accounts and sync.
+You need Node.js 20.19 or newer. The app works on its own; the server is only needed for accounts and sync.
 
 ```bash
 npm install
