@@ -14,10 +14,13 @@ Packing lists that know the weather, your bags and what you forgot last time.
 **Pack the bags**
 - Splits items over your bags and shows each one's weight against its allowance, with the easiest ways to get under it.
 - Flags things in the wrong bag, such as a power bank in the hold or a knife in the cabin, and moves them with one tap.
+- "Pack with me" goes through the list one thing at a time, in the order it goes in, and ends with what you still need before you lock the door.
+- Luggage tags with a code that shows your contact details, even without a connection.
 - "Can I bring it?" looks up the cabin and hold rules for common items.
 
 **Travel and come home**
 - Works offline and without an account. Sign in to sync between devices.
+- What to wear each day, picked from the clothes on your list and that day's forecast.
 - "Coming home" mode checks that everything you took is back in the bag.
 - To-dos counted back from departure, with calendar export.
 - Route planner with a map, and estimated time, cost and CO₂ for flying, train, bus and driving.

@@ -1,8 +1,9 @@
-import { Droplets, RefreshCw, Snowflake, Sun, Thermometer, Wind } from "lucide-react";
+import { Droplets, RefreshCw, Shirt, Snowflake, Sun, Thermometer, Wind } from "lucide-react";
 import Reveal from "@/components/motion/Reveal";
 import { Button } from "@/components/ui/button";
 import WeatherIcon from "@/components/WeatherIcon";
 import { formatDay } from "@/lib/dates";
+import { wearOn } from "@/lib/outfits";
 import type { Trip } from "@/lib/types";
 import { describeWeather } from "@/lib/weather";
 
@@ -45,16 +46,29 @@ const WeatherTab = ({ trip, loading, failed, onRefresh }: WeatherTabProps) => {
       </dl>
       {w.stops.map((stop, i) => (
         <Reveal key={`${stop.name}-${i}`}>
-          <h3 className="mb-3 text-xl font-bold">{stop.name}</h3>
+          <h2 className="mb-3 text-xl font-bold">{stop.name}</h2>
           <ul className="flex gap-3 overflow-x-auto pb-3">
-            {stop.days.map((d) => (
-              <li key={d.date} className="w-28 shrink-0 rounded-2xl border border-border bg-card p-4 text-center">
-                <p className="text-sm font-medium">{formatDay(d.date, "EEE d")}</p>
-                <WeatherIcon code={d.code} className="mx-auto my-3 h-8 w-8" />
-                <p><span className="text-lg font-bold">{Math.round(d.max)}°</span> <span className="text-muted-foreground">{Math.round(d.min)}°</span></p>
-                <p className="mt-1 text-xs text-muted-foreground">{d.rain > 0 ? `${d.rain} mm${d.rainChance !== null ? `, ${d.rainChance}%` : ""}` : describeWeather(d.code).label}</p>
-              </li>
-            ))}
+            {stop.days.map((d) => {
+              const wear = wearOn(d, trip.items);
+              return (
+                <li key={d.date} className="w-44 shrink-0 rounded-2xl border border-border bg-card p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-medium">{formatDay(d.date, "EEE d")}</p>
+                      <p><span className="text-lg font-bold">{Math.round(d.max)}°</span> <span className="text-muted-foreground">{Math.round(d.min)}°</span></p>
+                    </div>
+                    <WeatherIcon code={d.code} className="h-8 w-8" />
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">{d.rain > 0 ? `${d.rain} mm${d.rainChance !== null ? `, ${d.rainChance}%` : ""}` : describeWeather(d.code).label}</p>
+                  {wear.length > 0 && (
+                    <div className="mt-3 border-t border-border pt-3 text-sm">
+                      <p className="mb-1 flex items-center gap-1.5 font-semibold"><Shirt className="h-4 w-4 text-brand" /> Wear</p>
+                      <ul className="space-y-0.5 leading-snug text-muted-foreground">{wear.map((name) => <li key={name}>{name}</li>)}</ul>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </Reveal>
       ))}

@@ -1,3 +1,6 @@
+/** Contact details for luggage tags. They never leave this browser and go when you log out. */
+export const TAG_KEY = "packpal-luggage-tag";
+
 /** localStorage can be full, blocked or hold broken JSON. None of that should crash the app. */
 export function readJson<T = unknown>(key: string): T | null {
   try {

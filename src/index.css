@@ -195,4 +195,12 @@ All colors MUST be HSL.
   .print-only {
     display: block !important;
   }
+
+  .printing-tags > *:not(.print-tags) {
+    display: none !important;
+  }
+
+  .printing-tags > .print-tags {
+    display: flex !important;
+  }
 }

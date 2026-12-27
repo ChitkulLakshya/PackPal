@@ -6,7 +6,7 @@ const SECTIONS = [
   { title: "When you log out", text: "Trips that reached your account are removed from this browser. Changes that could not be sent yet stay here until you log in again." },
   { title: "Shared links", text: "A shared list is packed into the link itself and is not stored by us. Anyone with the link can read it: the places, dates and items. Your notes, traveller names and packing progress are left out. A link cannot be withdrawn once you have sent it." },
   { title: "Your location", text: "We ask for it only when you press “Use my location”, and use it to add your city as a stop." },
-  { title: "Other services", text: "To work, your browser talks directly to Open-Meteo (weather and city search) and OpenStreetMap and OSRM (maps, landmarks and routes). They receive your IP address and the places you look up." },
+  { title: "Other services", text: "To work, your browser talks directly to Open-Meteo (weather and city search) and OpenStreetMap and OSRM (maps, landmarks and routes). They receive your IP address and the places you look up. The team photos on the home page come from GitHub." },
   { title: "Tracking", text: "There are no ads and no analytics." },
 ];
 

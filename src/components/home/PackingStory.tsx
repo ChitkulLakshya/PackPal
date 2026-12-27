@@ -62,7 +62,7 @@ const PackingStory = () => {
   const grams = 2200 + PIECES.slice(0, count).reduce((sum, p) => sum + p.grams, 0);
 
   return (
-    <section ref={ref} aria-label="How a list comes together" className={cn("relative bg-muted/40", !reduced && "h-[320vh]")}>
+    <section ref={ref} aria-label="How a list comes together" className={cn("relative bg-muted/40", !reduced && "h-[320vh] lg:-mt-[100vh]")}>
       <div className={cn("flex items-center overflow-hidden", reduced ? "py-20" : "sticky top-0 h-screen")}>
         <div className="container grid items-center gap-8 px-4 md:grid-cols-2 lg:gap-16">
           <div className="order-2 md:order-1">

@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { Feather, Plus, Settings2, ShieldAlert, Shuffle, TriangleAlert } from "lucide-react";
+import { Feather, Plus, Settings2, ShieldAlert, Shuffle, Tag, TriangleAlert } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import { createBag } from "@/lib/createTrip";
 import { updateTrip } from "@/lib/tripStore";
 import type { Bag, BagType, Trip, TripItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import TagDialog from "./TagDialog";
 
 const BagDialog = ({ bag, onClose, onSave, onRemove }: { bag: Bag; onClose: () => void; onSave: (bag: Bag) => void; onRemove: () => void }) => {
   const [name, setName] = useState(bag.name);
@@ -42,6 +43,7 @@ const BagDialog = ({ bag, onClose, onSave, onRemove }: { bag: Bag; onClose: () =
 
 const BagsTab = ({ trip }: { trip: Trip }) => {
   const [editing, setEditing] = useState<string | null>(null);
+  const [tagging, setTagging] = useState(false);
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const loads = useMemo(() => trip.bags.map((bag) => bagLoad(bag, trip.items)), [trip.bags, trip.items]);
@@ -90,6 +92,7 @@ const BagsTab = ({ trip }: { trip: Trip }) => {
           <DropdownMenuTrigger asChild><Button variant="outline"><Plus /> Add a bag</Button></DropdownMenuTrigger>
           <DropdownMenuContent>{(Object.keys(BAG_TYPES) as BagType[]).map((type) => <DropdownMenuItem key={type} onSelect={() => addBag(type)}>{BAG_TYPES[type].label}</DropdownMenuItem>)}</DropdownMenuContent>
         </DropdownMenu>
+        {trip.bags.length > 0 && <Button variant="outline" onClick={() => setTagging(true)}><Tag /> Luggage tags</Button>}
         <p className="text-sm text-muted-foreground">Drag items between bags, or tap one to move it.</p>
       </div>
 
@@ -148,6 +151,7 @@ const BagsTab = ({ trip }: { trip: Trip }) => {
       )}
       <p className="text-sm text-muted-foreground">Weights are typical values. Edit an item to enter the real one.</p>
 
+      {tagging && <TagDialog trip={trip} onClose={() => setTagging(false)} />}
       {editBag && (
         <BagDialog bag={editBag} onClose={() => setEditing(null)}
           onSave={(bag) => { updateTrip(trip.id, (t) => ({ bags: t.bags.map((b) => (b.id === bag.id ? bag : b)) })); setEditing(null); }}

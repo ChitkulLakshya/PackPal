@@ -2,7 +2,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import api, { apiStatus } from "@/utils/api";
 import { fromLegacy } from "./legacy";
 import { getUser, onSessionChange } from "./session";
-import { readJson, removeKey, writeJson } from "./storage";
+import { readJson, removeKey, TAG_KEY, writeJson } from "./storage";
 import { parseTrip } from "./tripSchema";
 import type { Trip } from "./types";
 
@@ -205,12 +205,14 @@ export async function prepareSignOut(): Promise<{ unsent: number }> {
   await sync(false);
   const unsent = pendingTrips().length + state.deleted.length;
   if (unsent === 0) removeKey(keyFor(userId));
+  removeKey(TAG_KEY);
   return { unsent };
 }
 
 export function forgetDeviceCopy(): void {
   clearTimeout(pushTimer);
   removeKey(keyFor(userId));
+  removeKey(TAG_KEY);
 }
 
 function switchAccount(): void {

@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, ChevronDown, MoreHorizontal, PartyPopper, Pencil, Plus, Trash2 } from "lucide-react";
+import { Check, ChevronDown, Layers, MoreHorizontal, PartyPopper, Pencil, Plus, Trash2 } from "lucide-react";
 import { memo, useCallback, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import { getTrip, updateTrip } from "@/lib/tripStore";
 import type { CategoryId, Trip, TripItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import ItemDialog from "./ItemDialog";
+import PackSession from "./PackSession";
 
 export type PackMode = "out" | "home";
 
@@ -58,6 +59,7 @@ const PackTab = ({ trip, mode, onMode }: { trip: Trip; mode: PackMode; onMode: (
   const [hideDone, setHideDone] = useState(false);
   const [closed, setClosed] = useState<CategoryId[]>([]);
   const [editing, setEditing] = useState<string | null>(null);
+  const [session, setSession] = useState(false);
   const [name, setName] = useState("");
   const [category, setCategory] = useState<CategoryId>("other");
 
@@ -112,6 +114,12 @@ const PackTab = ({ trip, mode, onMode }: { trip: Trip; mode: PackMode; onMode: (
           </div>
         </div>
         {!complete && <Progress value={scope.length ? (done / scope.length) * 100 : 0} className="mt-5 h-3" aria-label="Packing progress" />}
+        {!complete && scope.length > 0 && (
+          <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Button onClick={() => setSession(true)}><Layers /> {mode === "out" ? "Pack with me" : "Check the room"}</Button>
+            <p className="text-sm text-muted-foreground">{mode === "out" ? "One thing at a time, in the order it goes into the bag." : "One thing at a time, so nothing stays behind."}</p>
+          </div>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -171,6 +179,7 @@ const PackTab = ({ trip, mode, onMode }: { trip: Trip; mode: PackMode; onMode: (
         })}
       </div>
 
+      {session && <PackSession trip={trip} mode={mode} scope={scope} onClose={() => setSession(false)} />}
       {editItem && <ItemDialog item={editItem} trip={trip} onClose={() => setEditing(null)} onSave={(next) => { updateTrip(trip.id, (t) => ({ items: t.items.map((i) => (i.id === next.id ? { ...next, packed: i.packed, returned: i.returned } : i)) })); setEditing(null); }} />}
     </div>
   );

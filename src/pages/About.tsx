@@ -9,7 +9,7 @@ const STEPS = [
   { title: "We check the weather", text: "Up to 16 days ahead you get the real forecast for each stop. Further out, we look at what the same dates were like last year." },
   { title: "You get a list with reasons", text: "Quantities follow the length of your trip. Each suggestion says why it is there, so it is easy to disagree with." },
   { title: "Everything gets a bag", text: "Items are shared out by weight and by what is allowed in the cabin or the hold. Move anything you like." },
-  { title: "Pack, travel, pack again", text: "Tick things off, even offline. Before you go home, return mode checks that nothing stays behind." },
+  { title: "Pack, travel, pack again", text: "Pack one thing at a time in the order it goes in, or tick things off yourself, even offline. Before you go home, return mode checks that nothing stays behind." },
   { title: "Next time is better", text: "Tell us what you never used and what you missed. The next list takes it into account." },
 ];
 
