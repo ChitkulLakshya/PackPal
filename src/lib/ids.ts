@@ -1,0 +1,5 @@
+/** crypto.randomUUID only exists on https and localhost, so fall back for LAN testing. */
+export const newId = (): string =>
+  typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;

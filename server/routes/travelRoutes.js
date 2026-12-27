@@ -1,14 +1,24 @@
 const express = require("express");
 const axios = require("axios");
+const { rateLimit } = require("express-rate-limit");
 
 const router = express.Router();
 
+// Each call costs three paid Google requests, so keep strangers from running up the bill.
+const travelLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { message: "Too many requests. Please try again in a few minutes." },
+});
+
 // GET /api/travel-options?from=<location>&to=<location>
-router.get("/travel-options", async (req, res) => {
+router.get("/travel-options", travelLimiter, async (req, res) => {
   try {
     const { from, to } = req.query;
 
-    if (!from || !to) {
+    if (typeof from !== "string" || typeof to !== "string" || !from || !to) {
       return res.status(400).json({ message: "Both 'from' and 'to' parameters are required" });
     }
 
@@ -133,8 +143,9 @@ router.get("/travel-options", async (req, res) => {
 
     return res.json(response);
   } catch (error) {
-    console.error("Error in travel-options route:", error);
-    return res.status(500).json({ message: "Server error", error: error.message });
+    // Log the message only: the full axios error contains the request URL with the API key in it.
+    console.error("Error in travel-options route:", error.message);
+    return res.status(502).json({ message: "Could not load travel options right now" });
   }
 });
 

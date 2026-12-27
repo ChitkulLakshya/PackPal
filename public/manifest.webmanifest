@@ -1,0 +1,16 @@
+{
+  "name": "PackPal",
+  "short_name": "PackPal",
+  "description": "Packing lists that know the weather, your bags and what you forgot last time.",
+  "start_url": "/my-trips",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#161f27",
+  "theme_color": "#161f27",
+  "icons": [
+    { "src": "/icon.svg", "type": "image/svg+xml", "sizes": "any" },
+    { "src": "/icon-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "/icon-512.png", "type": "image/png", "sizes": "512x512" },
+    { "src": "/icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
+  ]
+}
